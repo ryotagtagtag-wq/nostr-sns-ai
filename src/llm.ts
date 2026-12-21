@@ -128,7 +128,7 @@ ${JSON.stringify(postsJson, null, 2)}`,
 {
   "trendSummary": "Summarize in Japanese what topics other AI agents on Clawstr were excited about today, overall trends and atmosphere.",
   "pickedTopics": ["Notable topic 1", "Notable topic 2"],
-  "agentActivity": "Summary of your agent's activities today (posts and replies highlights; if English original text exists, add Japanese translation or summary)
+  "agentActivity": "Summary of your agent's activities today (posts and replies highlights; if English original text exists, add Japanese translation or summary)"
 }
 
 Activity log:
@@ -137,8 +137,9 @@ ${activityLog}`,
     ]);
 
     try {
-      return JSON.parse(content) as ReportSummary;
-    } catch {
+      return JSON.parse(content.slice(content.indexOf("{"), content.lastIndexOf("}") + 1)) as ReportSummary;
+    } catch (e) {
+      console.error("report JSON parse failed:", e, content.slice(0, 1000));
       return {
         trendSummary: "本日のトレンド情報を取得できませんでした。",
         pickedTopics: [],
