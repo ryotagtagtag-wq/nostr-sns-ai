@@ -234,7 +234,7 @@ async function runReport(env: Env): Promise<string> {
       if (e.type === "post") {
         return `[Post] ${e.content}`;
       }
-      return `[Reply] Target:${e.targetContent.substring(0, 50)}... -> ${e.replyText}`;
+      return `[Reply] Target:${(e.targetContent ?? "").substring(0, 50)}... -> ${e.replyText}`;
     })
     .join("\n");
 

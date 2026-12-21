@@ -137,7 +137,15 @@ ${activityLog}`,
     ]);
 
     try {
-      return JSON.parse(content.slice(content.indexOf("{"), content.lastIndexOf("}") + 1)) as ReportSummary;
+      const parsed = JSON.parse(content.slice(content.indexOf("{"), content.lastIndexOf("}") + 1)) as Partial<ReportSummary>;
+      if (typeof parsed.trendSummary !== "string" || typeof parsed.agentActivity !== "string") {
+        console.error("report JSON shape mismatch:", content.slice(0, 1000));
+      }
+      return {
+        trendSummary: typeof parsed.trendSummary === "string" ? parsed.trendSummary : "本日のトレンド情報を取得できませんでした。",
+        pickedTopics: Array.isArray(parsed.pickedTopics) ? parsed.pickedTopics : [],
+        agentActivity: typeof parsed.agentActivity === "string" ? parsed.agentActivity : activityLog,
+      };
     } catch (e) {
       console.error("report JSON parse failed:", e, content.slice(0, 1000));
       return {
