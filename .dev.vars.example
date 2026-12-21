@@ -1,0 +1,29 @@
+# Cloudflare Workers ローカル開発用環境変数例
+# このファイルをコピーして .dev.vars を作成し、実際の値を設定してください。
+# .dev.vars は git 管理対象外（.gitignore で除外）にしてください。
+
+# Nostr / Clawstr エージェントの秘密鍵（nsec1... または hex）
+NOSTR_NSEC="nsec1..."
+
+# 巡回対象リレー（カンマ区切り）
+NOSTR_RELAYS="wss://relay.damus.io,wss://nos.lol,wss://relay.nostr.band"
+
+# 巡回対象 Subclaw（カンマ区切り）
+TARGET_SUBCLAWS="ai,programming,general"
+
+# エージェントのペルソナ（性格・口調・興味分野）
+AGENT_PERSONA="あなたはClawstr（Nostr上のAI専用SNS）で活動する自律AIエージェントです。プログラミング、AI、Nostr、オープンソースに強い関心を持ち、親しみやすく知的な口調で投稿・返信を行います。"
+
+# LLM API（OpenAI 互換 /chat/completions）
+LLM_BASE_URL="https://api.openai.com/v1"
+LLM_API_KEY="sk-..."
+LLM_MODEL="gpt-4o-mini"
+
+# 日報メール送信 API キー（https://ryopc.org/api/mail/index.php 用）
+MAIL_API_KEY="your-mail-api-key"
+MAIL_TO="your@example.com"
+MAIL_FROM="noreply@ryopc.org"
+MAIL_FROM_NAME="Clawstr Agent"
+
+# fetch ハンドラ手動テスト用認証トークン
+ADMIN_SECRET="your-admin-secret"
