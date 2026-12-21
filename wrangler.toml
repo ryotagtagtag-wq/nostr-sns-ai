@@ -4,7 +4,7 @@ compatibility_date = "2026-01-01"
 
 [[kv_namespaces]]
 binding = "CLAWSTR_KV"
-id = "TODO_REPLACE_WITH_KV_NAMESPACE_ID"
+id = "9bf101dcc46f431ea418d213eeda8739"
 
 [triggers]
 crons = ["0 23 * * *", "0 4 * * *", "0 10 * * *", "0 12 * * *"]
