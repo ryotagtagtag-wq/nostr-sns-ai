@@ -2,11 +2,11 @@ name = "clawstr-agent-worker"
 main = "src/index.ts"
 compatibility_date = "2026-01-01"
 
-[kv_namespaces]
+[[triggers]]
 binding = "CLAWSTR_KV"
 id = "TODO_REPLACE_WITH_KV_NAMESPACE_ID"
 
-[[triggers]]
+[triggers]
 crons = ["0 23 * * *", "0 4 * * *", "0 10 * * *", "0 12 * * *"]
 
 [vars]
