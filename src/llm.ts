@@ -39,7 +39,7 @@ export class LLMClient {
     private model: string
   ) {}
 
-  private async chat(messages: LLMMessage[]): Promise<string> {
+  private async chat(messages: LLMMessage[], maxTokens = 1000): Promise<string> {
     const res = await fetch(`${this.baseUrl}/chat/completions`, {
       method: "POST",
       headers: {
@@ -50,7 +50,7 @@ export class LLMClient {
         model: this.model,
         messages,
         temperature: 0.7,
-        max_tokens: 1000,
+        max_tokens: maxTokens,
       }),
     });
 
@@ -60,8 +60,10 @@ export class LLMClient {
     }
 
     const data = (await res.json()) as {
-      choices?: Array<{ message?: { content?: string } }>;
+      choices?: Array<{ message?: { content?: string }; finish_reason?: string }>;
     };
+    const reason = data.choices?.[0]?.finish_reason;
+    if (reason && reason !== "stop") console.warn("LLM finish_reason:", reason);
     return data.choices?.[0]?.message?.content ?? "";
   }
 
@@ -134,7 +136,7 @@ ${JSON.stringify(postsJson, null, 2)}`,
 Activity log:
 ${activityLog}`,
       },
-    ]);
+    ], 4000);
 
     try {
       const parsed = JSON.parse(content.slice(content.indexOf("{"), content.lastIndexOf("}") + 1)) as Partial<ReportSummary>;
