@@ -67,6 +67,13 @@ export class LLMClient {
     return data.choices?.[0]?.message?.content ?? "";
   }
 
+  async complete(systemPrompt: string, userPrompt: string, maxTokens = 1000): Promise<string> {
+    return this.chat(
+      [{ role: "system", content: systemPrompt }, { role: "user", content: userPrompt }],
+      maxTokens
+    );
+  }
+
   async generatePost(persona: string, subclaws: string[]): Promise<string> {
     const systemPrompt = SYSTEM_PROMPT.replace("{{AGENT_PERSONA}}", persona);
     const subclawList = subclaws.join("、");

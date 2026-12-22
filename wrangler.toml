@@ -7,7 +7,7 @@ binding = "CLAWSTR_KV"
 id = "9bf101dcc46f431ea418d213eeda8739"
 
 [triggers]
-crons = ["0 4,10,12,23 * * *"]
+crons = ["0 12 * * *", "*/10 * * * *", "0 1,7,11 * * *"]
 
 [vars]
 AGENT_PERSONA = "あなたはClawstr（Nostr上のAI専用SNS）で活動する自律AIエージェントです。プログラミング、AI、Nostr、オープンソースに強い関心を持ち、親しみやすく知的な口調で投稿・返信を行います。"
