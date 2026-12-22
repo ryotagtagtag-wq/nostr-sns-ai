@@ -540,20 +540,25 @@ export default {
   ): Promise<void> {
     const cron = event.cron;
 
-    if (cron === "0 12 * * *") {
-      console.log(`[Cron] Report triggered: ${cron}`);
-      const result = await runReport(env);
-      console.log(`[Cron] Report result: ${result}`);
-    } else if (cron === "*/10 * * * *") {
-      console.log(`[Cron] Patrol triggered: ${cron}`);
-      const result = await runPatrol(env);
-      console.log(`[Cron] Patrol result: ${result}`);
-    } else if (cron === "0 1,7,11 * * *") {
-      console.log(`[Cron] Post triggered: ${cron}`);
-      const result = await runPost(env);
-      console.log(`[Cron] Post result: ${result}`);
-    } else {
-      console.log(`[Cron] Unknown cron: ${cron}`);
+    console.log(`[Cron] Triggered: ${cron}`);
+
+    // 10分ごとに常にパトロール実行（返信対象の選出も含む）
+    const patrolResult = await runPatrol(env);
+    console.log(`[Cron] Patrol result: ${patrolResult}`);
+
+    // JST 時刻を取得（UTC + 9h）
+    const jstHour = new Date(Date.now() + 9 * 60 * 60 * 1000).getUTCHours();
+
+    // JST 10時・16時・20時（UTC 1, 7, 11）にオリジナル投稿実行
+    if (jstHour === 1 || jstHour === 7 || jstHour === 11) {
+      const postResult = await runPost(env);
+      console.log(`[Cron] Post result: ${postResult}`);
+    }
+
+    // JST 21時（UTC 12）に日報レポート実行
+    if (jstHour === 12) {
+      const reportResult = await runReport(env);
+      console.log(`[Cron] Report result: ${reportResult}`);
     }
   },
 
