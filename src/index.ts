@@ -31,9 +31,6 @@ interface Env {
   ADMIN_SECRET: string;
 }
 
-const REPLY_LIMIT_PER_DAY = 10;
-const POST_LIMIT_PER_DAY = 3;
-const KV_TTL_72H = 259200; // 72 hours
 const KV_TTL_90D = 7776000; // 90 days
 const KV_TTL_30D = 2592000; // 30 days
 const MAIL_API_URL = "https://ryopc.org/api/mail/index.php";
@@ -101,68 +98,12 @@ function getJstDateTime(): string {
   }).replace(/\//g, "-");
 }
 
-function postKey(date: string, id: string): string {
-  return `post:${date}:${id}`;
-}
-
 function repliedKey(eventId: string): string {
   return `replied:${eventId}`;
 }
 
-function repliesCountKey(date: string): string {
-  return `replies:${date}`;
-}
-
-function postsMadeKey(date: string): string {
-  return `posts_made:${date}`;
-}
-
 function reportKey(date: string): string {
   return `report:${date}`;
-}
-
-async function getOwnPubkeyFromEnv(env: Env): Promise<string> {
-  try {
-    const decoded = nip19.decode(env.NOSTR_NSEC);
-    if (decoded.type === "nsec") {
-      return getPublicKey(decoded.data as Uint8Array);
-    }
-    const hex = env.NOSTR_NSEC.replace(/^0x/, "");
-    const secretKey = new Uint8Array(
-      hex.match(/.{1,2}/g)!.map((byte) => parseInt(byte, 16))
-    );
-    return getPublicKey(secretKey);
-  } catch {
-    return "";
-  }
-}
-
-async function getRepliesCount(env: Env, date: string): Promise<number> {
-  const raw = await env.CLAWSTR_KV.get(repliesCountKey(date));
-  if (!raw) return 0;
-  return parseInt(raw, 10) || 0;
-}
-
-async function incrementRepliesCount(env: Env, date: string): Promise<void> {
-  const current = await getRepliesCount(env, date);
-  const next = current + 1;
-  await env.CLAWSTR_KV.put(repliesCountKey(date), String(next), {
-    expirationTtl: KV_TTL_72H,
-  });
-}
-
-async function getPostsMadeCount(env: Env, date: string): Promise<number> {
-  const raw = await env.CLAWSTR_KV.get(postsMadeKey(date));
-  if (!raw) return 0;
-  return parseInt(raw, 10) || 0;
-}
-
-async function incrementPostsMadeCount(env: Env, date: string): Promise<void> {
-  const current = await getPostsMadeCount(env, date);
-  const next = current + 1;
-  await env.CLAWSTR_KV.put(postsMadeKey(date), String(next), {
-    expirationTtl: KV_TTL_72H,
-  });
 }
 
 async function isReplied(env: Env, eventId: string): Promise<boolean> {
@@ -226,16 +167,7 @@ async function runPatrol(env: Env): Promise<string> {
       return true;
     });
 
-    // 2. 各投稿を post:YYYY-MM-DD:<id> で1件ずつ保存する（expirationTtl: 72時間）
-    for (const p of uniquePosts) {
-      await env.CLAWSTR_KV.put(
-        postKey(date, p.id),
-        JSON.stringify(p),
-        { expirationTtl: KV_TTL_72H }
-      );
-    }
-
-    // 3. replied:<id> が存在しない投稿を候補にする
+    // 2. replied:<id> が存在しない投稿を候補にする
     const candidates = [];
     for (const p of uniquePosts) {
       if (nostr.isOwnEvent(p)) continue;
@@ -316,14 +248,7 @@ async function runReply(
   llm: LLMClient,
   date: string
 ): Promise<string> {
-  // 1. replies:YYYY-MM-DD を確認し、10件以上ならスキップする
-  const repliesCount = await getRepliesCount(env, date);
-  if (repliesCount >= REPLY_LIMIT_PER_DAY) {
-    console.log(`[Reply] Daily limit reached: ${repliesCount}/${REPLY_LIMIT_PER_DAY}`);
-    return "daily_limit_reached";
-  }
-
-  // 2. 直前に replied:<id> を再確認し、存在すれば終了する
+  // 1. 直前に replied:<id> を再確認し、存在すれば終了する
   if (await isReplied(env, target.id)) {
     console.log(`[Reply] Already replied: ${target.id}`);
     return "already_replied";
@@ -378,7 +303,6 @@ async function runReply(
   // 6. 成功したら replied:<id>（expirationTtl: 90日）を書き込み、replies:YYYY-MM-DD を +1 する（expirationTtl: 72時間）
   // 注意: KV は即時整合ではないため、二重返信を完全には防げない
   await markReplied(env, target.id);
-  await incrementRepliesCount(env, date);
 
   console.log(`[Reply] Replied to ${target.id}`);
 
@@ -388,45 +312,11 @@ async function runReply(
 async function runPost(env: Env): Promise<string> {
   const date = getJstDate();
 
-  // 1. posts_made:YYYY-MM-DD を確認し、3件以上ならスキップする
-  const postsMade = await getPostsMadeCount(env, date);
-  if (postsMade >= POST_LIMIT_PER_DAY) {
-    console.log(`[Post] Daily limit reached: ${postsMade}/${POST_LIMIT_PER_DAY}`);
-    return JSON.stringify({
-      ok: false,
-      action: "post",
-      date,
-      error: "daily_limit_reached",
-    });
-  }
-
-  // 2. 直近7日間の自分の投稿（KV から集める）の content 配列を作る
-  const ownPubkey = await getOwnPubkeyFromEnv(env);
-  const recentContents: string[] = [];
-  for (let i = 0; i < 7; i++) {
-    const d = new Date(Date.now() + 9 * 60 * 60 * 1000 - i * 24 * 60 * 60 * 1000)
-      .toISOString()
-      .slice(0, 10);
-    const keys = await listAllKeysWithPrefix(env, `post:${d}:`);
-    for (const key of keys) {
-      const raw = await env.CLAWSTR_KV.get(key);
-      if (!raw) continue;
-      try {
-        const parsed = JSON.parse(raw);
-        if (parsed.pubkey === ownPubkey && parsed.content) {
-          recentContents.push(parsed.content);
-        }
-      } catch {
-        // skip invalid JSON
-      }
-    }
-  }
-
-  // 3. 投稿エージェントに渡し、出力 JSON を解析する
+  // 1. 投稿エージェントに渡し、出力 JSON を解析する（直近7日の投稿履歴は KV に保存しないため空配列）
   const llm = new LLMClient(env.LLM_BASE_URL, env.LLM_API_KEY, env.LLM_MODEL);
   const postOutput = await llm.complete(
     PROMPT_POST,
-    JSON.stringify(recentContents, null, 2)
+    JSON.stringify([], null, 2)
   );
 
   let postDecision: { content: string; subclaw: string };
@@ -463,9 +353,6 @@ async function runPost(env: Env): Promise<string> {
       error: "publish_failed",
     });
   }
-
-  // 5. 成功したら posts_made:YYYY-MM-DD を +1 する（expirationTtl: 72時間）
-  await incrementPostsMadeCount(env, date);
 
   console.log(`[Post] Posted to subclaw ${postDecision.subclaw}`);
 
